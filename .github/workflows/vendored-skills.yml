@@ -3,6 +3,12 @@ name: Vendored skills refresh
 # Weekly refresh of vendored project skills (see skills-lock.json /
 # .agents/skills; .claude is a symlink to .agents). Opens a PR that auto-merges via --auto
 # (waits for CI), so updates land on main without manual intervention.
+#
+# NOTE (gwyntel fork): upstream uses a GitHub App token (REPOMAP_APP_ID /
+# REPOMAP_APP_PRIVATE_KEY) but those secrets were never set up in this fork,
+# so the Create GitHub App token step failed and the workflow never ran.
+# This fork uses the built-in GITHUB_TOKEN instead. There is no branch
+# protection requiring CI on main, so auto-merge proceeds without it.
 on:
   schedule:
     - cron: '0 9 * * 1' # Mondays 09:00 UTC
@@ -21,17 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Create GitHub App token
-        id: app-token
-        uses: actions/create-github-app-token@v3
-        with:
-          app-id: ${{ secrets.REPOMAP_APP_ID }}
-          private-key: ${{ secrets.REPOMAP_APP_PRIVATE_KEY }}
-
       - name: Checkout repository
         uses: actions/checkout@v7
-        with:
-          token: ${{ steps.app-token.outputs.token }}
 
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
@@ -43,7 +40,7 @@ jobs:
 
       - name: Open auto-merging PR
         env:
-          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -z "$(git status --porcelain -- .agents/skills skills-lock.json)" ]; then
             echo "No skill updates."
