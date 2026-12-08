@@ -7,8 +7,9 @@ name: Vendored skills refresh
 # NOTE (gwyntel fork): upstream uses a GitHub App token (REPOMAP_APP_ID /
 # REPOMAP_APP_PRIVATE_KEY) but those secrets were never set up in this fork,
 # so the Create GitHub App token step failed and the workflow never ran.
-# This fork uses the built-in GITHUB_TOKEN instead. There is no branch
-# protection requiring CI on main, so auto-merge proceeds without it.
+# This fork uses the built-in GITHUB_TOKEN instead. PRs opened with
+# GITHUB_TOKEN do not trigger CI, so --auto would wait forever; merge
+# directly instead. There is no branch protection requiring CI on main.
 on:
   schedule:
     - cron: '0 9 * * 1' # Mondays 09:00 UTC
@@ -38,7 +39,7 @@ jobs:
       - name: Refresh project skills
         run: bunx --package skills@latest skills update -y
 
-      - name: Open auto-merging PR
+      - name: Open and merge PR
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -54,4 +55,4 @@ jobs:
           git commit -m "chore: refresh vendored skills"
           git push -f origin "$BRANCH"
           PR_URL="$(gh pr create --fill --base main --head "$BRANCH" 2>/dev/null || gh pr view "$BRANCH" --json url -q .url)"
-          gh pr merge --auto --squash "$PR_URL"
+          gh pr merge --squash --delete-branch "$PR_URL"
